@@ -147,6 +147,90 @@ input:focus, button:focus-visible, a:focus-visible {
   font-weight: 700;
 }
 
+/* ---------- Trending ---------- */
+.trending-wrap { margin-top: 6px; }
+
+.trending-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  margin-bottom: 12px;
+}
+.trending-head h3 {
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.trending-row {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  padding: 4px 2px 14px;
+  scroll-snap-type: x proximity;
+}
+.trending-row::-webkit-scrollbar { height: 6px; }
+.trending-row::-webkit-scrollbar-thumb {
+  background: var(--line);
+  border-radius: 999px;
+}
+
+.trend-card {
+  flex: 0 0 auto;
+  min-width: 200px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: linear-gradient(135deg, var(--card-alt), var(--card));
+  color: var(--text);
+  text-align: left;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.32);
+  scroll-snap-align: start;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.trend-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--accent);
+  box-shadow: 0 12px 26px rgba(229, 193, 88, 0.16);
+}
+
+.trend-rank {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--accent);
+  border-radius: 50%;
+  background: rgba(229, 193, 88, 0.1);
+  color: var(--accent);
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: 22px;
+  font-weight: 700;
+}
+.trend-card:first-child .trend-rank {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.trend-title {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+}
+.trend-count {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.trend-empty { color: var(--muted); font-size: 14px; }
+
 /* ---------- Buttons and chips ---------- */
 button { font: inherit; cursor: pointer; }
 
