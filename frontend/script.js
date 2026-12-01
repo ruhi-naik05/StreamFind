@@ -1,3 +1,8 @@
+// ===================== SETTINGS =====================
+// Leave empty if you open the site through Flask (127.0.0.1:5000).
+// If you use Live Server, set this to "http://127.0.0.1:5000"
+const API = "http://127.0.0.1:5000";
+
 // ===================== PLATFORMS & DEMO DATA =====================
 const PLATFORMS = {
   netflix: { name: "Netflix",     price: 199, url: "https://www.netflix.com" },
@@ -72,6 +77,73 @@ const state = {
 };
 
 const $ = (id) => document.getElementById(id);
+
+// ===================== DATABASE =====================
+
+// Show the most searched movies from the database
+function loadTrending() {
+  const box = $("trending");
+  if (!box) return;
+
+  fetch(API + "/trending")
+    .then((r) => r.json())
+    .then((d) => {
+      box.innerHTML = "";
+      if (!d.trending || d.trending.length === 0) {
+        box.innerHTML = '<span class="trend-empty">Nothing yet. Search for some movies!</span>';
+        return;
+      }
+      d.trending.forEach((m, i) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "trend-card";
+        b.dataset.action = "pick";   // your existing click code opens the movie
+        b.dataset.value = m.title;
+        b.innerHTML =
+          '<span class="trend-rank">' + (i + 1) + '</span>' +
+          '<span><span class="trend-title"></span><span class="trend-count"></span></span>';
+        b.querySelector(".trend-title").textContent = m.title;
+        b.querySelector(".trend-count").textContent =
+          m.count + (m.count === 1 ? " search" : " searches");
+        box.appendChild(b);
+      });
+    })
+    .catch(() => {
+      box.innerHTML = '<span class="trend-empty">Trending is unavailable right now.</span>';
+    });
+}
+
+// Save a search in the database, then refresh Trending
+function logSearch(title) {
+  fetch(API + "/log", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title: title })
+  })
+    .then(() => loadTrending())
+    .catch(() => {});
+}
+
+// Save an email for "notify me". Resolves to true if it was saved.
+function notifyMe(title) {
+  const email = prompt("Your email:");
+  if (!email) return Promise.resolve(false);
+
+  return fetch(API + "/notify", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: email, title: title })
+  })
+    .then((r) => r.json())
+    .then((d) => {
+      alert(d.message || d.error);
+      return !!d.ok;
+    })
+    .catch(() => {
+      alert("Couldn't reach the server. Is Flask running?");
+      return false;
+    });
+}
 
 // ===================== HELPERS =====================
 function hashString(str) {
@@ -192,7 +264,8 @@ function createFallbackMovie(query) {
   };
 }
 
-async function resolveSearch(query) {
+// log = true means this search is saved in the database
+async function resolveSearch(query, log = true) {
   const trimmed = query.trim();
   const token = ++state.searchToken;
 
@@ -208,6 +281,7 @@ async function resolveSearch(query) {
     state.currentMovie = local;
     state.loading = false;
     render();
+    if (log) logSearch(local.title);
     return;
   }
 
@@ -218,6 +292,7 @@ async function resolveSearch(query) {
     const ext = await fetchExternalMovie(trimmed);
     if (token !== state.searchToken) return;
     state.currentMovie = ext || createFallbackMovie(trimmed);
+    if (ext && log) logSearch(ext.title);   // only real movies are saved
   } catch {
     if (token !== state.searchToken) return;
     state.currentMovie = createFallbackMovie(trimmed);
@@ -426,14 +501,27 @@ document.addEventListener("click", (e) => {
       renderMood();
       break;
     case "notify": {
-      if (state.currentMovie) {
-        state.notified[state.currentMovie.title] = !state.notified[state.currentMovie.title];
+      const movie = state.currentMovie;
+      if (!movie) break;
+
+      if (state.notified[movie.title]) {
+        // Cancel alert (only changes the page, not the database)
+        state.notified[movie.title] = false;
         renderResult();
+      } else {
+        // Ask for an email and save it in the database
+        notifyMe(movie.title).then((saved) => {
+          if (saved) {
+            state.notified[movie.title] = true;
+            renderResult();
+          }
+        });
       }
       break;
     }
   }
 });
 
-// Initial load
-resolveSearch(state.query);
+// Initial load (false = don't count the default movie as a search)
+resolveSearch(state.query, false);
+loadTrending();
