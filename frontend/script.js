@@ -1,41 +1,72 @@
 // ===================== SETTINGS =====================
-// Leave empty if you open the site through Flask (127.0.0.1:5000).
-// If you use Live Server, set this to "http://127.0.0.1:5000"
+// If you open the site through Flask (127.0.0.1:5000) you can leave this empty.
+// If you use Live Server, keep it as the Flask address.
 const API = "http://127.0.0.1:5000";
 
 // ===================== PLATFORMS & DEMO DATA =====================
+// free: true     = no subscription is needed.
+// extra: true    = not shown in the "My subscriptions" sidebar.
+// quality        = the best picture quality the platform offers (depends on plan and device).
 const PLATFORMS = {
-  netflix: { name: "Netflix",     price: 199, url: "https://www.netflix.com" },
-  prime:   { name: "Prime Video", price: 149, url: "https://www.primevideo.com" },
-  hotstar: { name: "JioHotstar",  price: 149, url: "https://www.hotstar.com" },
-  zee5:    { name: "ZEE5",        price: 99,  url: "https://www.zee5.com" },
-  sonyliv: { name: "SonyLIV",     price: 99,  url: "https://www.sonyliv.com" }
+  netflix:  { name: "Netflix",     price: 199, quality: "4K",      url: "https://www.netflix.com" },
+  prime:    { name: "Prime Video", price: 149, quality: "4K",      url: "https://www.primevideo.com" },
+  hotstar:  { name: "JioHotstar",  price: 149, quality: "4K",      url: "https://www.hotstar.com" },
+  zee5:     { name: "ZEE5",        price: 99,  quality: "Full HD", url: "https://www.zee5.com" },
+  sonyliv:  { name: "SonyLIV",     price: 99,  quality: "Full HD", url: "https://www.sonyliv.com" },
+  mxplayer: { name: "MX Player",   price: 0,   quality: "HD",      url: "https://www.mxplayer.in", free: true, extra: true },
+  youtube:  { name: "YouTube",     price: 0,   quality: "Full HD", url: "https://www.youtube.com/movies", free: true, extra: true }
 };
 
-const PLATFORM_KEYS = Object.keys(PLATFORMS);
+// Best quality for platforms that TMDB reports (anything not listed shows "HD")
+const QUALITY_BY_NAME = {
+  "Netflix": "4K",
+  "Netflix Standard with Ads": "Full HD",
+  "Amazon Prime Video": "4K",
+  "Amazon Prime Video with Ads": "Full HD",
+  "Apple TV Plus": "4K",
+  "Disney Plus": "4K",
+  "JioHotstar": "4K",
+  "Zee5": "Full HD",
+  "Sony Liv": "Full HD",
+  "Mubi": "Full HD",
+  "Crunchyroll": "Full HD",
+  "MX Player": "HD"
+};
+
+// Matches TMDB's platform names to the ones in the sidebar
+const NAME_TO_KEY = {
+  "Netflix": "netflix",
+  "Netflix Standard with Ads": "netflix",
+  "Amazon Prime Video": "prime",
+  "Amazon Prime Video with Ads": "prime",
+  "JioHotstar": "hotstar",
+  "Zee5": "zee5",
+  "Sony Liv": "sonyliv",
+  "MX Player": "mxplayer"
+};
 
 const MOVIES = [
   { title: "Monsoon Express", genre: "Thriller",    meta: "2024 · Thriller · 2h 05m",
     overview: "A night train, a missing ledger and twelve passengers who all have a reason to lie.",
-    on: ["netflix", "prime", "zee5"], moods: ["Excited"] },
+    on: ["netflix", "prime", "zee5"] },
   { title: "The Last Reel",   genre: "Drama",       meta: "2023 · Drama · 1h 52m",
     overview: "A small-town projectionist fights to keep the town cinema open for one more season.",
-    on: ["prime", "sonyliv", "hotstar", "netflix"], moods: ["Sad"] },
+    on: ["prime", "sonyliv", "hotstar", "netflix"] },
   { title: "Coastal Road",    genre: "Adventure",   meta: "2025 · Adventure · 2h 18m",
     overview: "Two cousins drive the full length of the western coast in a borrowed jeep.",
-    on: ["hotstar", "zee5"], moods: ["Happy", "Excited"] },
+    on: ["hotstar", "zee5", "mxplayer"] },
   { title: "Sunday Chai",     genre: "Comedy",      meta: "2024 · Comedy · 1h 38m",
     overview: "A family reunion goes sideways over one very long cup of tea.",
-    on: ["zee5", "sonyliv"], moods: ["Happy", "Relaxed", "Romantic"] },
+    on: ["zee5", "sonyliv", "mxplayer"] },
   { title: "Letters to Goa",  genre: "Romance",     meta: "2023 · Romance · 2h 02m",
     overview: "Two pen pals finally meet on a rainy beach town weekend.",
-    on: ["netflix", "hotstar"], moods: ["Romantic", "Sad"] },
+    on: ["netflix", "hotstar", "youtube"] },
   { title: "Northern Lights", genre: "Documentary", meta: "Upcoming · Documentary · 1h 40m",
     overview: "A year of aurora chasing across the Arctic.",
-    on: [], estimate: "January 2027", estPlatform: "Netflix", moods: ["Relaxed"] },
+    on: [], estimate: "January 2027", estPlatform: "Netflix" },
   { title: "Midnight Ferry",  genre: "Thriller",    meta: "Upcoming · Thriller · 1h 58m",
     overview: "The last ferry of the night carries one passenger too many.",
-    on: [], estimate: "March 2027", estPlatform: "Prime Video", moods: ["Excited"] }
+    on: [], estimate: "March 2027", estPlatform: "Prime Video" }
 ];
 
 const FLOATING_MOVIES = [
@@ -53,32 +84,30 @@ const MOODS = {
   Romantic: "Sweet stories for a cosy night."
 };
 
-const GENRE_TO_MOOD = {
-  "Action & Adventure": "Excited",
-  "Thriller": "Excited",
-  "Sci-Fi & Fantasy": "Excited",
-  "Comedy": "Happy",
-  "Family": "Happy",
-  "Animation": "Happy",
-  "Drama": "Sad",
-  "Romance": "Romantic",
-  "Documentary": "Relaxed"
-};
-
 // ===================== STATE =====================
 const state = {
   query: "Monsoon Express",
   mood: "Happy",
   subs: { prime: true },
-  notified: {},
+  freeOnly: false,     // true = show only free platforms
+  notified: {},        // movie title -> true when an alert is saved
   currentMovie: null,
+  error: "",
   loading: false,
   searchToken: 0
 };
 
+const moodCache = {};  // remembers the picks for each mood so we don't ask twice
+
 const $ = (id) => document.getElementById(id);
 
-// ===================== DATABASE =====================
+// Makes text safe to put inside HTML
+function esc(text) {
+  return String(text).replace(/[&<>"]/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+}
+
+// ===================== DATABASE: TRENDING =====================
 
 // Show the most searched movies from the database
 function loadTrending() {
@@ -97,7 +126,7 @@ function loadTrending() {
         const b = document.createElement("button");
         b.type = "button";
         b.className = "trend-card";
-        b.dataset.action = "pick";   // your existing click code opens the movie
+        b.dataset.action = "pick";   // the click code below opens the movie
         b.dataset.value = m.title;
         b.innerHTML =
           '<span class="trend-rank">' + (i + 1) + '</span>' +
@@ -124,6 +153,8 @@ function logSearch(title) {
     .catch(() => {});
 }
 
+// ===================== DATABASE: NOTIFY ME =====================
+
 // Save an email for "notify me". Resolves to true if it was saved.
 function notifyMe(title) {
   const email = prompt("Your email:");
@@ -145,122 +176,57 @@ function notifyMe(title) {
     });
 }
 
-// ===================== HELPERS =====================
-function hashString(str) {
-  let hash = 0;
-  for (let i = 0; i < str.length; i++) {
-    hash = (hash * 31 + str.charCodeAt(i)) >>> 0;
-  }
-  return hash;
-}
-
-function formatDuration(ms) {
-  if (!ms || ms <= 0) return null;
-  const totalMins = Math.round(ms / 60000);
-  const h = Math.floor(totalMins / 60);
-  const m = totalMins % 60;
-  return h > 0 ? `${h}h ${String(m).padStart(2, "0")}m` : `${m}m`;
-}
-
-function assignPlatformsForTitle(title) {
-  const seed = hashString(title.toLowerCase());
-  const count = 2 + (seed % 3);
-  return PLATFORM_KEYS
-    .map((_, idx) => PLATFORM_KEYS[(seed + idx * 2) % PLATFORM_KEYS.length])
-    .slice(0, count);
-}
-
+// ===================== SEARCH =====================
+// Only the demo movies are matched locally. Short searches go to TMDB.
 function findLocalMovie(q) {
   const clean = q.trim().toLowerCase();
   if (!clean) return null;
   return (
     MOVIES.find((m) => m.title.toLowerCase() === clean) ||
-    MOVIES.find((m) => m.title.toLowerCase().includes(clean)) ||
+    (clean.length >= 4 ? MOVIES.find((m) => m.title.toLowerCase().startsWith(clean)) : null) ||
     null
   );
 }
 
-async function fetchItunesMeta(query) {
-  const url = `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&country=IN&media=movie&limit=5`;
-  const res = await fetch(url);
-  if (!res.ok) return null;
-  const data = await res.json();
-  const item = (data.results || []).find((r) => r.trackName);
-  if (!item) return null;
-
-  return {
-    title: item.trackName,
-    year: item.releaseDate ? new Date(item.releaseDate).getFullYear() : null,
-    genre: item.primaryGenreName || null,
-    duration: formatDuration(item.trackTimeMillis),
-    overview: item.longDescription || item.shortDescription || ""
-  };
-}
-
-async function fetchWikiPlot(title) {
-  const candidates = [`${title} (film)`, title];
-  for (const candidate of candidates) {
-    try {
-      const url = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(candidate)}`;
-      const res = await fetch(url);
-      if (!res.ok) continue;
-      const data = await res.json();
-      if (data.extract && data.type !== "disambiguation") {
-        // Keep the plot concise (up to 2 sentences)
-        const sentences = data.extract.match(/[^.!?]+[.!?]+/g) || [data.extract];
-        const shortPlot = sentences.slice(0, 2).join(" ").trim();
-        const yearMatch = data.extract.match(/\b(19\d{2}|20\d{2})\b/);
-        return {
-          title: data.title.replace(/\s*\(film\)$/i, ""),
-          plot: shortPlot,
-          year: yearMatch ? Number(yearMatch[1]) : null
-        };
-      }
-    } catch {
-      // Try next candidate
-    }
-  }
-  return null;
-}
-
+// Ask the Flask backend (TMDB) for the real details and platforms
 async function fetchExternalMovie(query) {
-  const [itunes, wiki] = await Promise.all([
-    fetchItunesMeta(query).catch(() => null),
-    fetchWikiPlot(query).catch(() => null)
-  ]);
+  const res = await fetch(API + "/search?title=" + encodeURIComponent(query));
+  if (!res.ok) throw new Error("The server had a problem (error " + res.status + "). Check the Flask terminal.");
 
-  if (!itunes && !wiki) return null;
+  const data = await res.json();
+  if (data.error === "Not found") return null;   // movie not found
+  if (data.error) throw new Error(data.error);   // real problem, show it
 
-  const title = (itunes && itunes.title) || (wiki && wiki.title) || query.trim();
-  const overview =
-    (wiki && wiki.plot) ||
-    (itunes && itunes.overview) ||
-    `Plot details for "${title}" are not currently listed in the catalog.`;
+  // Turn TMDB's platform list into our platform keys
+  const on = [];
+  data.platforms.forEach((p) => {
+    const baseKey = NAME_TO_KEY[p.name] || p.name.toLowerCase().replace(/[^a-z0-9]/g, "");
+    // the free version of a platform gets its own key, so it never changes the paid one
+    const key = p.free ? baseKey + "-free" : baseKey;
+    if (on.includes(key)) return;                // already added
 
-  const year = (itunes && itunes.year) || (wiki && wiki.year) || null;
-  const genre = (itunes && itunes.genre) || "Movie";
-  const duration = (itunes && itunes.duration) || null;
-  const metaParts = [year, genre, duration].filter(Boolean);
+    if (!PLATFORMS[key]) {
+      // a platform that isn't in the sidebar, add it just for this result
+      const base = PLATFORMS[baseKey];
+      PLATFORMS[key] = { name: p.name, url: (base && base.url) || data.link || "#", extra: true };
+    }
+    PLATFORMS[key].price = p.price;
+    PLATFORMS[key].quality = QUALITY_BY_NAME[p.name] || "HD";
+    if (p.free) {
+      PLATFORMS[key].free = true;                // no subscription needed
+      PLATFORMS[key].withAds = p.with_ads;       // true = free with ads
+    }
+    on.push(key);
+  });
 
   return {
-    title,
-    genre,
-    meta: metaParts.join(" · "),
-    overview,
-    on: assignPlatformsForTitle(title),
-    moods: [GENRE_TO_MOOD[genre] || "Excited"]
-  };
-}
-
-function createFallbackMovie(query) {
-  const cleanTitle = query.trim();
-  return {
-    title: cleanTitle,
+    title: data.title,
     genre: "Movie",
-    meta: "Movie",
-    overview: `Synopsis for "${cleanTitle}" is currently unavailable.`,
-    on: assignPlatformsForTitle(cleanTitle),
-    moods: [state.mood || "Excited"]
+    meta: data.year ? data.year + " · Movie" : "Movie",
+    overview: data.overview || "No synopsis available yet.",
+    poster: data.poster,                         // the poster picture address (or null)
+    on,                                          // empty list = not streaming in India yet
+    releaseDate: data.release_date
   };
 }
 
@@ -268,6 +234,7 @@ function createFallbackMovie(query) {
 async function resolveSearch(query, log = true) {
   const trimmed = query.trim();
   const token = ++state.searchToken;
+  state.error = "";
 
   if (!trimmed) {
     state.currentMovie = null;
@@ -291,11 +258,23 @@ async function resolveSearch(query, log = true) {
   try {
     const ext = await fetchExternalMovie(trimmed);
     if (token !== state.searchToken) return;
-    state.currentMovie = ext || createFallbackMovie(trimmed);
-    if (ext && log) logSearch(ext.title);   // only real movies are saved
-  } catch {
+    if (ext) {
+      state.currentMovie = ext;
+      if (log) logSearch(ext.title);             // only real movies are saved
+    } else {
+      state.currentMovie = null;
+      state.error = `No movie found for “${trimmed}”. Check the spelling and try again.`;
+    }
+  } catch (err) {
     if (token !== state.searchToken) return;
-    state.currentMovie = createFallbackMovie(trimmed);
+    state.currentMovie = null;
+    if (err instanceof TypeError) {
+      state.error = "Couldn't reach the server. Is Flask running (py app.py)?";
+    } else if (err instanceof SyntaxError) {
+      state.error = "The server sent something unexpected. Check the Flask terminal.";
+    } else {
+      state.error = err.message;
+    }
   } finally {
     if (token === state.searchToken) {
       state.loading = false;
@@ -321,8 +300,18 @@ function renderFloatingMovies() {
   }).join("");
 }
 
+// The "Free only" switch under the search pills
+function renderFreeToggle() {
+  const b = $("freeToggle");
+  if (!b) return;
+  b.classList.toggle("active", state.freeOnly);
+  b.setAttribute("aria-pressed", String(state.freeOnly));
+  b.textContent = "Free only";
+}
+
 function renderSubs() {
-  $("subs").innerHTML = Object.keys(PLATFORMS).map((id) => {
+  // only the main paid platforms are shown in the sidebar
+  $("subs").innerHTML = Object.keys(PLATFORMS).filter((id) => !PLATFORMS[id].extra).map((id) => {
     const on = !!state.subs[id];
     return `<button type="button" class="sub ${on ? "active" : ""}" aria-pressed="${on}"
               data-action="sub" data-value="${id}">
@@ -336,43 +325,65 @@ function platformRows(movie) {
   return movie.on
     .map((id) => {
       const p = PLATFORMS[id];
-      const subscribed = !!state.subs[id];
-      return { p, subscribed, extra: subscribed ? 0 : p.price };
+      const free = !!p.free;
+      const subscribed = !free && !!state.subs[id];
+      return { p, free, subscribed, extra: free || subscribed ? 0 : p.price };
     })
-    .sort((a, b) => a.extra - b.extra || a.p.price - b.p.price);
+    // free first, then platforms you already pay for, then cheapest
+    .sort((a, b) => (b.free - a.free) || a.extra - b.extra || a.p.price - b.p.price);
 }
 
 function releasedHTML(movie) {
   const rows = platformRows(movie);
-  const covered = rows.filter((r) => r.subscribed).length;
-  const cheapest = rows.slice().sort((a, b) => a.p.price - b.p.price)[0].p;
+  const freeRows = rows.filter((r) => r.free);
+  const paidRows = rows.filter((r) => !r.free);
+  const covered = paidRows.filter((r) => r.subscribed).length;
 
-  const summary = covered > 0
-    ? `You already subscribe to ${covered} of ${rows.length} platforms carrying this title, so you can watch with no extra spending.`
-    : `Nothing you subscribe to carries this title. The cheapest way in is ${cheapest.name} at ₹${cheapest.price} per month.`;
+  // build the summary sentence(s)
+  const parts = [];
+  if (freeRows.length) {
+    parts.push(`Free to watch on ${freeRows.map((r) => r.p.name).join(" and ")}, no subscription needed.`);
+  }
+  if (state.freeOnly) {
+    if (!freeRows.length) parts.push("This title has no free option in India right now.");
+  } else if (covered > 0) {
+    parts.push(`You also already subscribe to ${covered} of ${paidRows.length} paid platforms carrying this title, so there's no extra spending.`);
+  } else if (paidRows.length) {
+    const cheapest = paidRows.slice().sort((a, b) => a.p.price - b.p.price)[0].p;
+    parts.push(freeRows.length
+      ? `If you want a paid option, the cheapest is ${cheapest.name} at ₹${cheapest.price} per month.`
+      : `Nothing you subscribe to carries this title. The cheapest way in is ${cheapest.name} at ₹${cheapest.price} per month.`);
+  }
+  const summary = parts.join(" ");
 
-  const rowsHTML = rows.map((r, i) => `
-    <div class="row">
+  // with "Free only" ON, hide the paid platforms
+  const shown = state.freeOnly ? freeRows : rows;
+
+  const rowsHTML = shown.length
+    ? shown.map((r, i) => `
+    <div class="row ${r.free ? "is-free" : ""}">
       <div class="rank">${i + 1}</div>
       <div class="row-info">
-        <span class="row-name">${r.p.name}</span>
-        ${i === 0 ? '<span class="tag tag-best">Best pick</span>' : ""}
+        <span class="row-name">${esc(r.p.name)}</span>
+        ${r.free ? '<span class="tag tag-free">FREE</span>' : (i === 0 ? '<span class="tag tag-best">Best pick</span>' : "")}
+        <span class="tag tag-quality" title="Best quality this platform offers">${esc(r.p.quality || "HD")}</span>
         ${r.subscribed ? '<span class="tag tag-covered">Already covered</span>' : ""}
-        <div class="muted small">${r.subscribed ? "Included in your current plan" : "Subscription needed"}</div>
+        <div class="muted small">${r.free ? "No subscription needed" : (r.subscribed ? "Included in your current plan" : "Subscription needed")}</div>
       </div>
       <div class="row-price">
-        <span class="price">${r.subscribed ? "₹0 extra" : "₹" + r.p.price}</span>
-        <span class="muted small">${r.subscribed ? "you already pay" : "per month"}</span>
+        <span class="price ${r.free ? "is-free" : ""}">${r.free ? "Free" : (r.subscribed ? "₹0 extra" : "₹" + r.p.price)}</span>
+        <span class="muted small">${r.free ? (r.p.withAds === false ? "free, no ads" : "free with ads") : (r.subscribed ? "you already pay" : "per month")}</span>
       </div>
-      <a class="btn-link" href="${r.p.url}" target="_blank" rel="noopener">Watch on ${r.p.name}</a>
-    </div>`).join("");
+      <a class="btn-link" href="${esc(r.p.url)}" target="_blank" rel="noopener">${r.free ? "Watch free on " : "Watch on "}${esc(r.p.name)}</a>
+    </div>`).join("")
+    : `<div class="no-free">No free platform carries this title in India right now. Switch Free only off to see the paid options.</div>`;
 
   return {
     inCard: `<div><span class="badge-ok">Available in India</span></div>
              <div class="summary">${summary}</div>`,
     after: `<div class="list-head">
-              <h3>Available on, cheapest first</h3>
-              <span class="muted small">Prices are per month</span>
+              <h3>${state.freeOnly ? "Free ways to watch" : "Available on, free and cheapest first"}</h3>
+              <span class="muted small">${state.freeOnly ? "Paid platforms are hidden" : "Quality is the best the platform offers and depends on your plan"}</span>
             </div>${rowsHTML}`
   };
 }
@@ -382,16 +393,31 @@ function upcomingHTML(movie) {
   const action = on
     ? `<div class="notified">
          <div class="ok">You're on the list. We'll alert you the second it becomes available in India.</div>
-         <button type="button" class="btn-cancel" data-action="notify">Cancel alert</button>
        </div>`
     : `<button type="button" class="btn-notify" data-action="notify">Notify me when it's available</button>`;
 
+  // Demo movies have a best-guess date. Real movies show the TMDB release date.
+  let label, when, extra, note;
+  if (movie.estimate) {
+    label = "Our best guess";
+    when = movie.estimate;
+    extra = `<span>Most likely on <b>${movie.estPlatform}</b></span>`;
+    note = `It's already on streaming abroad, and ${movie.estPlatform} usually brings these over within a couple of months. This is an estimate, not a confirmed date.`;
+  } else {
+    label = "Release date";
+    when = movie.releaseDate
+      ? new Date(movie.releaseDate).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })
+      : "No date announced yet";
+    extra = "";
+    note = "It isn't on any subscription or free platform in India right now. Tap notify and we'll remember you.";
+  }
+
   return `<div class="upcoming">
-            <span class="pill">NOT IN INDIA YET</span>
-            <span class="muted small">Our best guess</span>
-            <span class="big-date">${movie.estimate}</span>
-            <span>Most likely on <b>${movie.estPlatform}</b></span>
-            <p>It's already on streaming abroad, and ${movie.estPlatform} usually brings these over within a couple of months. This is an estimate, not a confirmed date.</p>
+            <span class="pill">NOT STREAMING IN INDIA YET</span>
+            <span class="muted small">${label}</span>
+            <span class="big-date">${when}</span>
+            ${extra}
+            <p>${note}</p>
             ${action}
           </div>`;
 }
@@ -401,8 +427,16 @@ function renderResult() {
 
   if (state.loading) {
     box.innerHTML = `<div class="empty">
-        <h2>Searching for “${state.query.trim()}”…</h2>
+        <h2>Searching for “${esc(state.query.trim())}”…</h2>
         <p class="muted">Fetching movie details and streaming options.</p>
+      </div>`;
+    return;
+  }
+
+  if (state.error) {
+    box.innerHTML = `<div class="empty">
+        <h2>Hmm, nothing here</h2>
+        <p class="muted">${esc(state.error)}</p>
       </div>`;
     return;
   }
@@ -419,51 +453,83 @@ function renderResult() {
   const released = movie.on.length > 0;
   const parts = released ? releasedHTML(movie) : { inCard: "", after: upcomingHTML(movie) };
 
+  // The poster sits on the left. The title text behind it is the placeholder
+  // for movies without a poster (or when the picture can't load).
   box.innerHTML = `
     <div class="card movie">
-      <h2>${movie.title}</h2>
-      <p class="muted small">${movie.meta}</p>
-      <p>${movie.overview}</p>
-      ${parts.inCard}
+      <div class="poster">
+        <span class="poster-title">${esc(movie.title)}</span>
+        ${movie.poster ? `<img src="${esc(movie.poster)}" alt="Poster of ${esc(movie.title)}" onerror="this.remove()">` : ""}
+      </div>
+      <div class="movie-info">
+        <h2>${esc(movie.title)}</h2>
+        <p class="muted small">${esc(movie.meta)}</p>
+        <p>${esc(movie.overview)}</p>
+        ${parts.inCard}
+      </div>
     </div>
     ${released ? `<div style="display:flex;flex-direction:column;gap:12px">${parts.after}</div>` : parts.after}`;
+}
+
+// ===================== MOOD PICKS =====================
+
+// Ask the backend for real movies that match a mood (cached per mood)
+function getRecs(mood, free) {
+  const key = mood + (free ? "-free" : "");
+  if (!moodCache[key]) {
+    moodCache[key] = fetch(API + "/recommend?mood=" + encodeURIComponent(mood) + (free ? "&free=1" : ""))
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.error) throw new Error(d.error);
+        return d.movies;
+      })
+      .catch((err) => {
+        delete moodCache[key];                   // try again next time
+        throw err;
+      });
+  }
+  return moodCache[key];
+}
+
+function renderRecs() {
+  const box = $("recs");
+  const mood = state.mood;
+  const free = state.freeOnly;
+  box.innerHTML = `<div class="no-free">Finding picks…</div>`;
+
+  getRecs(mood, free)
+    .then((movies) => {
+      if (mood !== state.mood || free !== state.freeOnly) return;   // the choice changed meanwhile
+
+      if (movies.length === 0) {
+        box.innerHTML = `<div class="no-free">No ${free ? "free " : ""}picks for this mood in India right now. Try another mood.</div>`;
+        return;
+      }
+
+      box.innerHTML = movies.map((m) => `
+        <div class="rec">
+          <h3>${esc(m.title)}</h3>
+          <span class="muted small">${m.year ? esc(m.year) + " · Movie" : "Movie"}</span>
+          <span class="small rec-status">${free ? "Free to watch in India, no subscription needed" : "Streaming in India. Tap to see where and the price."}</span>
+          <a class="btn-link" href="#result" data-action="rec" data-value="${esc(m.title)}">See details</a>
+        </div>`).join("");
+    })
+    .catch(() => {
+      if (mood !== state.mood || free !== state.freeOnly) return;
+      box.innerHTML = `<div class="no-free">Couldn't load picks. Is Flask running (py app.py)?</div>`;
+    });
 }
 
 function renderMood() {
   $("moodLine").textContent = MOODS[state.mood];
   $("moods").innerHTML = Object.keys(MOODS)
     .map((m) => chip(m, state.mood === m, "mood", m)).join("");
-
-  const pool = [...MOVIES];
-  if (
-    state.currentMovie &&
-    state.currentMovie.on.length > 0 &&
-    !pool.some((m) => m.title.toLowerCase() === state.currentMovie.title.toLowerCase())
-  ) {
-    pool.push(state.currentMovie);
-  }
-
-  const matches = pool.filter((m) => m.moods.includes(state.mood));
-  const list = matches.length > 0 ? matches : pool.slice(0, 3);
-
-  $("recs").innerHTML = list.map((m) => {
-    const out = m.on.length > 0;
-    const from = out ? Math.min(...m.on.map((id) => PLATFORMS[id].price)) : 0;
-    const status = out
-      ? `Available in India, from ₹${from} per month`
-      : `Not in India yet. Best guess: ${m.estimate} on ${m.estPlatform}.`;
-    const statusClass = out ? "rec-status" : "rec-status--upcoming";
-    return `<div class="rec">
-              <h3>${m.title}</h3>
-              <span class="muted small">${m.meta}</span>
-              <span class="small ${statusClass}">${status}</span>
-              <a class="btn-link" href="#result" data-action="rec" data-value="${m.title}">See details</a>
-            </div>`;
-  }).join("");
+  renderRecs();
 }
 
 function render() {
   renderFloatingMovies();
+  renderFreeToggle();
   renderSubs();
   renderResult();
   renderMood();
@@ -500,23 +566,19 @@ document.addEventListener("click", (e) => {
       state.mood = value;
       renderMood();
       break;
+    case "free-only":
+      state.freeOnly = !state.freeOnly;
+      render();
+      break;
     case "notify": {
       const movie = state.currentMovie;
-      if (!movie) break;
-
-      if (state.notified[movie.title]) {
-        // Cancel alert (only changes the page, not the database)
-        state.notified[movie.title] = false;
-        renderResult();
-      } else {
-        // Ask for an email and save it in the database
-        notifyMe(movie.title).then((saved) => {
-          if (saved) {
-            state.notified[movie.title] = true;
-            renderResult();
-          }
-        });
-      }
+      if (!movie || state.notified[movie.title]) break;
+      notifyMe(movie.title).then((saved) => {
+        if (saved) {
+          state.notified[movie.title] = true;
+          renderResult();
+        }
+      });
       break;
     }
   }
