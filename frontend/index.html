@@ -3,32 +3,28 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>StreamFind</title>
+  <meta name="theme-color" content="#141414">
+  <title>StreamFind | Find where to watch</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,700;0,800;1,700&family=Quicksand:wght@500;600;700&family=Shrikhand&family=Yellowtail&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@700;800&family=Quicksand:wght@500;600;700&family=Shrikhand&family=Yellowtail&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <div class="page">
 
     <header class="top">
-      <span class="script">movie night, sorted ♡</span>
-      <span class="region">✦ Region: India</span>
+      <span class="script">movie night, sorted</span>
+      <span class="region">Region: India</span>
     </header>
 
     <section class="hero">
       <div class="logo-wrap">
-        <span class="spark s1">✦</span>
-        <span class="spark s2">✧</span>
-        <span class="spark s3">✦</span>
-        <span class="spark s4">✧</span>
-        <span class="spark s5">✦</span>
         <h1 class="logo"><span class="l1">Stream</span><span class="l2">Find</span></h1>
       </div>
 
       <h2 class="hero-line">Find where to watch it. Pay the least to do it.</h2>
-      <p class="muted big">Search a movie, see which platforms in India carry it, and get them ranked from cheapest to most expensive. Mark what you already subscribe to and we skip the extra spending.</p>
+      <p class="muted big">Search a movie, see which platforms in India carry it, and get them ranked from free to cheapest. Mark what you already subscribe to and we skip the extra spending.</p>
 
       <div class="search-row">
         <input id="searchInput" type="search" placeholder="Search a movie or show…" aria-label="Search for a movie or show" value="Monsoon Express">
@@ -37,10 +33,15 @@
 
       <div id="floatingMovies" class="floating-movies" aria-label="Quick movie suggestions"></div>
 
+      <div class="filter-row">
+        <button id="freeToggle" type="button" class="free-toggle" data-action="free-only" aria-pressed="false">Free only</button>
+        <span class="muted small">Hide paid platforms and show only free ways to watch.</span>
+      </div>
+
       <div class="trending-wrap">
         <div class="trending-head">
-          <h3> Trending on StreamFind</h3>
-          <span class="script small-script">most searched right now, tap one!</span>
+          <h3>Trending on StreamFind</h3>
+          <span class="muted small">Most searched right now. Tap one.</span>
         </div>
         <div id="trending" class="trending-row"></div>
       </div>
@@ -64,7 +65,8 @@
     </section>
 
     <footer class="muted small foot">
-      ✦ Demo data only. In the finished app, availability comes live from the TMDB API for the India region. ✦
+      Streaming availability data provided by JustWatch via TMDB. Prices are estimates.<br>
+      This product uses the TMDB API but is not endorsed or certified by TMDB.
     </footer>
 
   </div>
